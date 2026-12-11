@@ -1,0 +1,39 @@
+name: Build launcher
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: Expand-Archive Hexa-Launcher.zip -DestinationPath .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.12
+      - name: Build Hexa Client mod
+        id: client
+        continue-on-error: true
+        working-directory: hexa-launcher/client
+        run: gradle build
+      - name: Bundle mod into launcher
+        if: steps.client.outcome == 'success'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force hexa-launcher/mods | Out-Null
+          Copy-Item hexa-launcher/client/build/libs/hexa-client-1.0.0.jar hexa-launcher/mods/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build launcher
+        working-directory: hexa-launcher
+        run: |
+          npm install
+          npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hexa-launcher-windows
+          path: hexa-launcher/dist/*.exe
